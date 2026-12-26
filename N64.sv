@@ -335,8 +335,6 @@ parameter CONF_STR = {
    "P1O[82],Fixed Video Blanks,On,Off;",
    "D0P1O[45:44],Crop Vertical,None,8,12;",
    "P1O[48:47],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
-   "P1O[111:108],CRT H Position,0,+1,+2,+3,+4,+5,+6,+7,-8,-7,-6,-5,-4,-3,-2,-1;",
-   "P1O[115:112],CRT V Position,0,+1,+2,+3,+4,+5,+6,+7,-8,-7,-6,-5,-4,-3,-2,-1;",
    "P1-;",
    "P1O[105],Video Out,Original(VI),Clean HDMI;",
    "D1P1O[104],VI Colorbits,Original(21),24;",
@@ -776,7 +774,6 @@ wire [9:0] video_FB_sizeX;
 wire [9:0] video_FB_sizeY;
 wire video_blockVIFB;
 wire video_ce;
-wire hs_c, vs_c;
 
 assign DDRAM_CLK = clk_2x;
 //assign DDRAM_CLK = clk_1x;
@@ -958,8 +955,8 @@ n64top
    .save_dataOut     (sd_buff_din),
    
    // video out   
-   .video_hsync      (hs_c),
-   .video_vsync      (vs_c),
+   .video_hsync      (VGA_HS),
+   .video_vsync      (VGA_VS),
    .video_hblank     (HBlank),
    .video_vblank     (VBlank),
    .video_ce         (video_ce),
@@ -975,22 +972,6 @@ n64top
 );
 
 assign CLK_VIDEO = clk_vid;
-
-// picture position on a 15 kHz CRT
-crt_pos #(20) crt_pos
-(
-	.clk(CLK_VIDEO),
-	.enable(1'b1),
-	.hpos(status[111:108]),
-	.vpos(status[115:112]),
-	.hs_in(hs_c),
-	.vs_in(vs_c),
-	.hbl(HBlank),
-	.vbl(VBlank),
-	.hs_out(VGA_HS),
-	.vs_out(VGA_VS)
-);
-
 assign VGA_DE = ~(HBlank | VBlank);
 assign VGA_F1 = clean_hdmi ? 1'b0 : Interlaced ^ status[1];
 assign VGA_SL = 0;
