@@ -247,10 +247,22 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/statuses/${{ inputs.ref || github.sha }}" -f state=success -f context="quartus/best" \
             -f description="${{ steps.best.outputs.desc }}" > /dev/null || true
 
+  # savestate regression in simulation: a program goes on through saves and loads, an empty slot changes nothing
+  sim:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ghdl
+      - run: bash sim/synth_check.sh
+      - run: bash sim/run.sh
+
   # publish the SD card package on the savestates branch, in releases/ like the upstream cores
   release:
-    needs: pick
-    if: ${{ !cancelled() && needs.pick.result == 'success' && (inputs.release || (github.event_name == 'push' && github.ref == 'refs/heads/savestates')) }}
+    needs: [pick, sim]
+    if: ${{ !cancelled() && needs.pick.result == 'success' && needs.sim.result == 'success' && (inputs.release || (github.event_name == 'push' && github.ref == 'refs/heads/savestates')) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
