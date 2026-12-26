@@ -510,6 +510,7 @@ architecture arch of n64top is
    signal SS_DataRead_RSP        : std_logic_vector(63 downto 0);
    signal SS_DataRead_MI         : std_logic_vector(63 downto 0);
    signal SS_DataRead_PI         : std_logic_vector(63 downto 0);
+   signal SS_DataRead_PIF        : std_logic_vector(63 downto 0);
    signal SS_DataRead_SI         : std_logic_vector(63 downto 0);
    signal SS_DataRead_VI         : std_logic_vector(63 downto 0);
    signal SS_DataRead_CPU        : std_logic_vector(63 downto 0);
@@ -1302,7 +1303,7 @@ begin
       SS_Adr               => SS_Adr(6 downto 0),   
       SS_wren              => SS_wren(3),     
       SS_rden              => SS_rden(3),            
-      SS_DataRead          => open --SS_DataRead_PIF
+      SS_DataRead          => SS_DataRead_PIF
    );
    
    iGamepad : entity work.Gamepad
@@ -1708,7 +1709,7 @@ begin
    begin
       if (rising_edge(clk1x)) then
          -- not the SDRAM mux: the VI reads from it every line, and its content is not part of the state
-         ss_systemIdle <= ss_idle_RSP and ss_idle_RDP and ss_idle_PI and ss_idle_SI;
+         ss_systemIdle <= ss_idle_RSP and ss_idle_RDP and ss_idle_PI and ss_idle_SI and pif_idle;
       end if;
    end process;
    
@@ -1762,6 +1763,7 @@ begin
       SS_DataRead_AI          => SS_DataRead_AI,
       SS_DataRead_MI          => SS_DataRead_MI,
       SS_DataRead_PI          => SS_DataRead_PI,
+      SS_DataRead_PIF         => SS_DataRead_PIF,
       SS_DataRead_RDP         => SS_DataRead_RDP,
       SS_DataRead_RSP         => SS_DataRead_RSP,
       SS_DataRead_SI          => SS_DataRead_SI,

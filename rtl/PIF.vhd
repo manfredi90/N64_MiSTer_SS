@@ -355,7 +355,7 @@ begin
    
    SIPIF_readData <= ram_q_b;
    
-   SS_DataRead <= (others => '0');
+   SS_DataRead <= 56x"0" & ram_q_b;
    SS_idle     <= '1';
    
    
@@ -1191,6 +1191,12 @@ begin
             ram_wren_b    <= '1';
             ram_address_b <= std_logic_vector(SS_Adr(5 downto 0));
             ram_data_b    <= SS_DataWrite(7 downto 0);
+         end if;
+         
+         -- the PIF RAM keeps the command block: games poll the pads without sending it again
+         if (SS_rden = '1') then
+            ram_wren_b    <= '0';
+            ram_address_b <= std_logic_vector(SS_Adr(5 downto 0));
          end if;
          
       end if; -- clock

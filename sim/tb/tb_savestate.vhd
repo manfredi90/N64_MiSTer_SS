@@ -267,6 +267,16 @@ begin
       assert lastLog > 10 report "program not running" severity failure;
       assert lastIrq > 2 report "no interrupts" severity failure;
 
+      -- an empty slot: the running program must not notice
+      hdr0 := ddr.read(SLOT);
+      ddr.write(SLOT, x"0000000000000000", x"FF");
+      logAtSave := lastLog;
+      load_state <= '1'; waitc(4); load_state <= '0';
+      waitc(60000);
+      report "empty slot: log " & integer'image(logAtSave) & " -> " & integer'image(lastLog) & " irq=" & integer'image(lastIrq) & " errors=" & integer'image(errors);
+      assert lastLog > logAtSave + 10 report "EMPTY SLOT STOPPED THE PROGRAM" severity error;
+      ddr.write(SLOT, hdr0, x"FF");
+
       -- save
       hdr0 := ddr.read(SLOT);
       save_state <= '1'; waitc(4); save_state <= '0';
@@ -304,9 +314,11 @@ begin
       logAtSave := to_integer(unsigned(ddr.read(SLOT + 16384 + 32 + 16)));
       v := ddr.read(SLOT + 1048576 + 16#A1#);
       irqPreset <= be32(v, 0);
-      logReset  <= '1'; waitc(2); logReset <= '0';
       report "final load from PC " & to_hstring(ddr.read(SLOT + 16384));
       load_state <= '1'; waitc(4); load_state <= '0';
+      -- the program goes on until the header is read: its log starts again once it is stopped
+      wait until ss_pause = '1' and rising_edge(clk1x);
+      logReset  <= '1'; waitc(2); logReset <= '0';
       wait until ss_busy = '0' and rising_edge(clk1x);
       waitc(30000);
       report "after load: log=" & integer'image(lastLog) & " (saved s0 " & integer'image(logAtSave) & ") irq=" & integer'image(lastIrq);

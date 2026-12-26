@@ -52,6 +52,7 @@ entity savestates is
       SS_DataRead_AI          : in  std_logic_vector(63 downto 0) := (others => '0');
       SS_DataRead_MI          : in  std_logic_vector(63 downto 0) := (others => '0');
       SS_DataRead_PI          : in  std_logic_vector(63 downto 0) := (others => '0');
+      SS_DataRead_PIF         : in  std_logic_vector(63 downto 0) := (others => '0');
       SS_DataRead_RDP         : in  std_logic_vector(63 downto 0) := (others => '0');
       SS_DataRead_RSP         : in  std_logic_vector(63 downto 0) := (others => '0');
       SS_DataRead_SI          : in  std_logic_vector(63 downto 0) := (others => '0');
@@ -143,6 +144,7 @@ architecture arch of savestates is
       SAVE_RELOAD,
       SAVE_ABORT,
 
+      LOAD_PRECHECK,
       LOAD_WAITSETTLE,
       LOAD_HEADERAMOUNTCHECK,
       LOADMEMORY_NEXT,
@@ -242,6 +244,7 @@ begin
             when  0     => SS_DataRead <= SS_DataRead_AI;
             when  1     => SS_DataRead <= SS_DataRead_MI;
             when  2     => SS_DataRead <= SS_DataRead_PI;
+            when  3     => SS_DataRead <= SS_DataRead_PIF;
             when  4     => SS_DataRead <= SS_DataRead_RDP;
             when  7     => SS_DataRead <= SS_DataRead_RSP;
             when  8     => SS_DataRead <= SS_DataRead_SI;
@@ -305,13 +308,14 @@ begin
                   ss_holdCPU           <= '1';
                   timeout              <= (others => '1');
                elsif (load = '1') then
-                  state                <= WAITPAUSE;
-                  reset_intern         <= '1';
-                  ss_reset_1x          <= '1';
+                  state                <= LOAD_PRECHECK;
                   resetMode            <= '0';
                   savemode             <= '0';
                   savetype_counter     <= 0;
                   settle               <= 0;
+                  rdram_request        <= '1';
+                  rdram_rnw            <= '1';
+                  rdram_address        <= to_unsigned(savestate_address, 28);
                elsif (softreset = '1' and softreset_1 = '0') then
                   state                <= SOFTRESET_START;
                   softreset_wait       <= (others => '0');
@@ -560,6 +564,18 @@ begin
             -- #################
             -- LOAD
             -- #################
+
+            -- an empty slot must not touch the running game: header first, then the reset
+            when LOAD_PRECHECK =>
+               if (rdram_done = '1') then
+                  if (rdram_dataRead(63 downto 32) = std_logic_vector(to_unsigned(STATESIZE, 32))) then
+                     state             <= WAITPAUSE;
+                     reset_intern      <= '1';
+                     ss_reset_1x       <= '1';
+                  else
+                     state             <= IDLE;
+                  end if;
+               end if;
 
             when LOAD_WAITSETTLE =>
                if (settle < SETTLECOUNT) then
