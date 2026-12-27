@@ -1,0 +1,58 @@
+# Publish the package of a build that already ran, without building again: the build date is in
+# the core, so a new build is not the one that was tested.
+name: publish-run
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: 'Id of the build run'
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+  statuses: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ inputs.run }}
+    steps:
+      # the jobs a release needs, as in build.yml
+      - name: Run
+        id: run
+        shell: bash
+        run: |
+          set -o pipefail
+          [[ "$RUN" =~ ^[0-9]+$ ]] || { echo "::error::not a run id"; exit 1; }
+          api="repos/$GITHUB_REPOSITORY"
+          for j in pick sim; do
+            [ "$(gh api "$api/actions/runs/$RUN/jobs?per_page=100" --jq ".jobs[] | select(.name == \"$j\") | .conclusion")" = success ] \
+              || { echo "::error::$j has not passed in run $RUN"; exit 1; }
+          done
+          sha=$(gh api "$api/actions/runs/$RUN" --jq .head_sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          # the kept seed, from the pick of that run
+          job=$(gh api "$api/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[] | select(.name == "pick") | .id')
+          desc=$(gh api "$api/actions/jobs/$job/logs" | grep -oE 'kept seed [0-9]+: setup -?[0-9.]+, hold -?[0-9.]+, TNS -?[0-9.]+' | head -1 | sed 's/^kept //; s/,//g')
+          [ -n "$desc" ] || { echo "::error::no kept seed in run $RUN"; exit 1; }
+          echo "desc=$desc" | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.run.outputs.sha }}
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: N64_SS_sd
+          path: sd
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+
+      - name: Publish
+        shell: bash
+        run: bash .github/publish.sh "${{ steps.run.outputs.desc }}"
