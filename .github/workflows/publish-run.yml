@@ -12,7 +12,7 @@ on:
 permissions:
   actions: read
   contents: write
-  statuses: read
+  checks: read
 
 jobs:
   publish:
@@ -37,7 +37,7 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           # the kept seed, from the pick of that run
           job=$(gh api "$api/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[] | select(.name == "pick") | .id')
-          desc=$(gh api "$api/actions/jobs/$job/logs" | grep -oE 'kept seed [0-9]+: setup -?[0-9.]+, hold -?[0-9.]+, TNS -?[0-9.]+' | head -1 | sed 's/^kept //; s/,//g')
+          desc=$(gh api "$api/check-runs/$job/annotations" --jq '.[].message | select(startswith("kept seed ")) | ltrimstr("kept ") | gsub(","; "")')
           [ -n "$desc" ] || { echo "::error::no kept seed in run $RUN"; exit 1; }
           echo "desc=$desc" | tee -a "$GITHUB_OUTPUT"
 
